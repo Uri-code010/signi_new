@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'admin.dart';
+import 'api.dart';
 import 'content.dart';
 import 'home.dart';
 import 'progress.dart';
-
-// Modo demostración sin servidor ni credenciales reales.
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,13 +17,38 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final correo = progreso.correo;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'SigniApp',
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: kMorado),
-      home: correo == null ? const WelcomeScreen() : HomeScreen(correo: correo),
+      home: const WelcomeScreen(),
     );
+  }
+}
+
+Future<void> abrirSesion(
+  BuildContext context,
+  String email,
+  String password, {
+  String? nombre,
+}) async {
+  try {
+    final admin = await api.entrar(email, password, nombre: nombre);
+    final data = await api.request('GET', '/api/lessons') as List<dynamic>;
+    actualizarLecciones(data);
+    if (!admin) await progreso.iniciarSesion();
+    if (!context.mounted) return;
+    await Navigator.pushReplacement(
+      context,
+      rutaAnimada(
+        admin ? AdminScreen(correo: email) : HomeScreen(correo: email),
+      ),
+    );
+  } on ApiException catch (error) {
+    api.token = null;
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(error.message)));
   }
 }
 
@@ -99,40 +124,45 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             children: [
               const Spacer(),
 
-              SizedBox(
-                width: 400,
-                height: 400,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    FadeTransition(
-                      opacity: _handOpacity,
-                      child: AnimatedBuilder(
-                        animation: _handWave,
-                        builder: (context, child) => Transform.rotate(
-                          angle: _handWave.value,
-                          child: child,
+              Flexible(
+                flex: 4,
+                child: SizedBox(
+                  width: 400,
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        FadeTransition(
+                          opacity: _handOpacity,
+                          child: AnimatedBuilder(
+                            animation: _handWave,
+                            builder: (context, child) => Transform.rotate(
+                              angle: _handWave.value,
+                              child: child,
+                            ),
+                            child: const Icon(
+                              Icons.front_hand,
+                              size: 140,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.front_hand,
-                          size: 140,
-                          color: Colors.white,
+                        FadeTransition(
+                          opacity: _imageFade,
+                          child: ScaleTransition(
+                            scale: _imageScale,
+                            child: Image.asset(
+                              'assets/bienvenida.png',
+                              width: 400,
+                              height: 400,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                    FadeTransition(
-                      opacity: _imageFade,
-                      child: ScaleTransition(
-                        scale: _imageScale,
-                        child: Image.asset(
-                          'assets/bienvenida.png',
-                          width: 400,
-                          height: 400,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
 
@@ -247,12 +277,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       return;
     }
-    await progreso.guardarCorreo(email);
-    if (!mounted) return;
-    Navigator.pushReplacement(
-      context,
-      rutaAnimada(HomeScreen(correo: email)),
-    );
+    await abrirSesion(context, email, password);
   }
 
   @override
@@ -411,16 +436,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     if (!email.contains('@') || password.length < 4) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Usa un correo válido y contraseña de al menos 4 caracteres.')),
+        const SnackBar(
+          content: Text(
+            'Usa un correo válido y contraseña de al menos 4 caracteres.',
+          ),
+        ),
       );
       return;
     }
-    await progreso.guardarCorreo(email);
-    if (!mounted) return;
-    Navigator.pushReplacement(
-      context,
-      rutaAnimada(HomeScreen(correo: email)),
-    );
+    await abrirSesion(context, email, password, nombre: username);
   }
 
   @override
@@ -576,4 +600,3 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 }
-

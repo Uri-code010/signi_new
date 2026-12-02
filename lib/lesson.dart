@@ -1,8 +1,8 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
+import 'api.dart';
 import 'content.dart';
+import 'imagen_sena.dart';
 import 'progress.dart';
 
 // ==========================================
@@ -78,7 +78,7 @@ class _LessonScreenState extends State<LessonScreen> {
                 onPageChanged: (p) => setState(() => _pagina = p),
                 itemBuilder: (_, p) => Padding(
                   padding: const EdgeInsets.all(24),
-                  child: p == 0 ? _intro() : _tarjeta(_leccion.vocab[p - 1], p),
+                  child: p == 0 ? _intro() : _tarjeta(_leccion.vocab[p - 1]),
                 ),
               ),
             ),
@@ -104,77 +104,78 @@ class _LessonScreenState extends State<LessonScreen> {
 
   Widget _intro() {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(_leccion.icono, size: 80, color: kMorado),
-            const SizedBox(height: 20),
-            Text(
-              'Aprendamos: ${_leccion.titulo}',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              _leccion.intro,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 17, height: 1.5),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Desliza para ver el vocabulario →',
-              style: TextStyle(color: Colors.black54),
-            ),
-          ],
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(_leccion.icono, size: 80, color: kMorado),
+              const SizedBox(height: 20),
+              Text(
+                'Aprendamos: ${_leccion.titulo}',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                _leccion.intro,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 17, height: 1.5),
+              ),
+              if (_leccion.recurso.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () => abrirRecurso(context, _leccion.recurso),
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('Abrir demostración de LSM'),
+                ),
+              ],
+              if (_leccion.practica.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Práctica guiada',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Text(_leccion.practica, textAlign: TextAlign.center),
+              ],
+              const SizedBox(height: 16),
+              const Text(
+                'Desliza para ver el vocabulario →',
+                style: TextStyle(color: Colors.black54),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _tarjeta(Vocab v, int numero) {
+  Widget _tarjeta(Vocab v) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            TweenAnimationBuilder<double>(
-              key: ValueKey('${widget.index}-$numero'),
-              tween: Tween(begin: 0.4, end: 1),
-              duration: const Duration(milliseconds: 500),
-              curve: Curves.elasticOut,
-              builder: (_, escala, child) => Transform.scale(scale: escala, child: child),
-              child: Text(v.emoji, style: const TextStyle(fontSize: 96)),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              v.palabra,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Busca esta seña en videos de personas señantes de LSM y practícala frente a un espejo.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.black54, height: 1.4),
-            ),
-          ],
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                v.palabra,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ImagenSena(vocab: v),
+            ],
+          ),
         ),
       ),
     );
   }
-}
-
-// ==========================================
-// EJERCICIOS VISUALES
-// ==========================================
-class _Pregunta {
-  _Pregunta(this.vocab, this.emojiAPalabra, this.opciones);
-  final Vocab vocab;
-  final bool emojiAPalabra;
-  final List<Vocab> opciones;
 }
 
 class ExerciseScreen extends StatefulWidget {
@@ -186,63 +187,55 @@ class ExerciseScreen extends StatefulWidget {
 }
 
 class _ExerciseScreenState extends State<ExerciseScreen> {
-  static const _numPreguntas = 5;
-  final _azar = Random();
-  late List<_Pregunta> _preguntas = _generar();
+  late List<Vocab> _retos = _generar();
   int _actual = 0;
-  int _errores = 0;
-  Vocab? _elegida;
+  int _porRevisar = 0;
+  bool _guardando = false;
+  bool _mostrarSena = false;
   bool _terminado = false;
 
   Leccion get _leccion => lecciones[widget.index];
 
-  List<_Pregunta> _generar() {
-    final base = [..._leccion.vocab]..shuffle(_azar);
-    return [
-      for (var i = 0; i < _numPreguntas; i++)
-        _Pregunta(
-          base[i],
-          i.isEven,
-          ([..._leccion.vocab]
-                ..remove(base[i])
-                ..shuffle(_azar))
-              .take(2)
-              .followedBy([base[i]])
-              .toList()
-            ..shuffle(_azar),
-        ),
-    ];
+  List<Vocab> _generar() {
+    final vocab = [..._leccion.vocab]..shuffle();
+    return vocab.take(5).toList();
   }
 
-  int get _estrellas => _errores == 0 ? 3 : (_errores <= 2 ? 2 : 1);
+  int get _estrellas => _porRevisar == 0 ? 3 : (_porRevisar <= 2 ? 2 : 1);
 
-  Future<void> _responder(Vocab v) async {
-    if (_elegida != null) return;
-    final correcta = v == _preguntas[_actual].vocab;
-    setState(() {
-      _elegida = v;
-      if (!correcta) _errores++;
-    });
-    await Future.delayed(const Duration(milliseconds: 900));
-    if (!mounted) return;
-    if (_actual == _numPreguntas - 1) {
-      await progreso.completar(widget.index, _estrellas);
-      if (!mounted) return;
-      setState(() => _terminado = true);
-    } else {
+  Future<void> _registrar({required bool lograda}) async {
+    if (_guardando) return;
+    if (_actual < _retos.length - 1) {
       setState(() {
+        if (!lograda) _porRevisar++;
         _actual++;
-        _elegida = null;
+        _mostrarSena = false;
       });
+      return;
+    }
+    setState(() {
+      if (!lograda) _porRevisar++;
+      _guardando = true;
+    });
+    try {
+      await progreso.completar(widget.index, _estrellas);
+      if (mounted) setState(() => _terminado = true);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      if (!lograda) _porRevisar--;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      if (mounted) setState(() => _guardando = false);
     }
   }
 
   void _repetir() {
     setState(() {
-      _preguntas = _generar();
+      _retos = _generar();
       _actual = 0;
-      _errores = 0;
-      _elegida = null;
+      _porRevisar = 0;
+      _mostrarSena = false;
       _terminado = false;
     });
   }
@@ -252,93 +245,65 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
     return Scaffold(
       backgroundColor: kFondoClaro,
       appBar: AppBar(
-        title: Text('Ejercicios: ${_leccion.titulo}'),
+        title: Text('Práctica en LSM: ${_leccion.titulo}'),
         backgroundColor: kMorado,
         foregroundColor: Colors.white,
       ),
-      body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 350),
-          child: _terminado
-              ? _resultado()
-              : KeyedSubtree(key: ValueKey(_actual), child: _pregunta()),
-        ),
-      ),
+      body: SafeArea(child: _terminado ? _resultado() : _reto()),
     );
   }
 
-  Widget _pregunta() {
-    final p = _preguntas[_actual];
+  Widget _reto() {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
         Text(
-          'Pregunta ${_actual + 1} de $_numPreguntas',
+          'Reto ${_actual + 1} de ${_retos.length}',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.black54),
         ),
+        const SizedBox(height: 8),
+        LinearProgressIndicator(value: _actual / _retos.length),
         const SizedBox(height: 16),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
+                const Text('Haz esta seña de memoria'),
+                const SizedBox(height: 8),
                 Text(
-                  p.emojiAPalabra
-                      ? '¿Qué palabra corresponde a esta imagen?'
-                      : '¿Qué imagen corresponde a esta palabra?',
+                  _retos[_actual].palabra,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 17),
+                  style: Theme.of(context).textTheme.headlineMedium,
                 ),
-                const SizedBox(height: 16),
-                p.emojiAPalabra
-                    ? Text(p.vocab.emoji, style: const TextStyle(fontSize: 80))
-                    : Text(
-                        p.vocab.palabra,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
-                      ),
+                const SizedBox(height: 12),
+                if (_mostrarSena)
+                  ImagenSena(vocab: _retos[_actual])
+                else if (_retos[_actual].sena.isNotEmpty)
+                  OutlinedButton(
+                    onPressed: () => setState(() => _mostrarSena = true),
+                    child: const Text('Ver la seña'),
+                  ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        for (final o in p.opciones) _opcion(p, o),
-      ],
-    );
-  }
-
-  Widget _opcion(_Pregunta p, Vocab o) {
-    Color color = Colors.white;
-    if (_elegida != null) {
-      if (o == p.vocab) {
-        color = Colors.green.shade200;
-      } else if (o == _elegida) {
-        color = Colors.red.shade200;
-      }
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: kMorado, width: 2),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: ListTile(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: Text(
-              p.emojiAPalabra ? o.palabra : o.emoji,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: p.emojiAPalabra ? 20 : 44),
-            ),
-            onTap: () => _responder(o),
+        if (_leccion.recurso.isNotEmpty)
+          TextButton.icon(
+            onPressed: () => abrirRecurso(context, _leccion.recurso),
+            icon: const Icon(Icons.open_in_new),
+            label: const Text('Volver a ver la demostración'),
           ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: _guardando ? null : () => _registrar(lograda: true),
+          child: const Text('La hice de memoria'),
         ),
-      ),
+        OutlinedButton(
+          onPressed: _guardando ? null : () => _registrar(lograda: false),
+          child: const Text('Necesito practicarla'),
+        ),
+      ],
     );
   }
 
@@ -356,7 +321,8 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
                   tween: Tween(begin: 0, end: 1),
                   duration: Duration(milliseconds: 400 + i * 250),
                   curve: Curves.elasticOut,
-                  builder: (_, v, child) => Transform.scale(scale: v, child: child),
+                  builder: (_, v, child) =>
+                      Transform.scale(scale: v, child: child),
                   child: Icon(
                     i <= _estrellas ? Icons.star : Icons.star_border,
                     size: 64,
@@ -371,7 +337,7 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
-          Text('Errores: $_errores'),
+          Text('Señas por repasar: $_porRevisar'),
           const SizedBox(height: 24),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -381,7 +347,10 @@ class _ExerciseScreenState extends State<ExerciseScreen> {
             onPressed: () => Navigator.pop(context),
             child: const Text('Volver al mapa'),
           ),
-          TextButton(onPressed: _repetir, child: const Text('Repetir ejercicios')),
+          TextButton(
+            onPressed: _repetir,
+            child: const Text('Repetir práctica'),
+          ),
         ],
       ),
     );

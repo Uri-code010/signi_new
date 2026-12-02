@@ -1,28 +1,28 @@
-# Signi Mundo - Demo de entrega
+# Signi Mundo: instrucciones de entrega
 
-Esta variante está diseñada para navegar sin Docker, MySQL, Node.js ni servidor HTTP.
+Consulta el [README](README.md) para configurar la API local, el administrador y
+ejecutar la aplicación. Necesitas Flutter, Chrome y Docker Desktop.
 
-## Ejecutar en VS Code
-1. Abre la carpeta `signi_app` (la que contiene `pubspec.yaml`).
-2. Verifica que Flutter esté instalado: `flutter doctor`.
-3. Ejecuta `flutter pub get`.
-4. Ejecuta `flutter run -d chrome` o `flutter run` con un emulador/dispositivo Android.
+La app incluye mapa de aprendizaje, actividades visuales, memorama, progreso
+por usuario y un panel para administrar usuarios y contenido. El administrador
+puede crear, editar o eliminar lecciones y las palabras que generan los retos de señas.
 
-## Funciones de esta demo
-- Bienvenida animada con imagen original.
-- Login/registro **simulados**: no crean usuarios ni validan contraseñas en un servidor. Usa un correo con @ y contraseña no vacía (registro: mínimo 4 caracteres).
-- Inicio con 5 módulos de aprendizaje.
-- Pantallas de lección, pregunta de repaso y marcado de completado.
-- El progreso se mantiene solo mientras la pantalla de inicio permanezca abierta; no se guarda permanentemente.
+La API y la base de datos deben estar en ejecución; el inicio de sesión ya no
+es una simulación. El progreso de la demo anterior se importa a la primera
+cuenta de estudiante que inicie sesión en cada navegador o dispositivo.
 
-## Alcance y límites
-- Las actividades evalúan conceptos, no señas hechas con cámara.
-- El contenido es introductorio y requiere validación de especialistas en LSM.
-- No incluye reconocimiento, traductor ni chatbot.
-- No se ha ejecutado Flutter dentro del entorno de preparación; verifica compilación en tu computadora.
-- El proyecto original contiene una implementación de servidor en `auth_api/`, `database/` y `docker-compose.yml`, conservada solo como referencia. No es necesaria para esta demo.
+El mapa incluye saludos, alfabeto, números, familia, colores, presentación
+personal, emociones y transporte. Cada lección inicial combina una demostración
+externa de LSM, tarjetas con la palabra y su seña, una práctica guiada y
+retos de reproducción con autoevaluación. Las tarjetas usan animaciones del
+[DIF de Puebla](https://dif.pueblacapital.gob.mx/aprende-lsm) e imágenes del
+alfabeto de la [Biblioteca UABCS](https://biblio.uabcs.mx/recursosedu/lsm/).
+El administrador puede editar el enlace de la imagen de cada seña.
+Abrir una demostración requiere internet. El administrador puede editar el
+enlace HTTPS y la práctica guiada desde Contenido.
 
-## Si falla
-- `flutter clean` y luego `flutter pub get`.
-- Asegúrate de tener Flutter compatible con `environment: sdk: ^3.13.3`; si tu SDK es anterior, actualiza Flutter o ajusta esa restricción según tu versión.
-- En Android, revisa `flutter doctor -v` y acepta licencias con `flutter doctor --android-licenses`.
+La pestaña Manos muestra señas animadas del 0 al 20 y de las decenas del 30
+al 100. El ejercicio de reconocimiento ofrece cinco preguntas del grupo elegido. La API incorpora las nuevas lecciones al
+iniciar y conserva los identificadores y el progreso guardado.
+La configuración de Docker está limitada al equipo local y no es una
+configuración de producción.

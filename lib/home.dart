@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'api.dart';
 import 'content.dart';
 import 'lesson.dart';
 import 'main.dart' show WelcomeScreen;
 import 'memorama.dart';
+import 'practica_manos.dart';
 import 'progress.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -21,7 +23,11 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final paginas = [
-      _MapaTab(correo: widget.correo),
+      _MapaTab(
+        correo: widget.correo,
+        onPracticar: () => setState(() => _tab = 1),
+      ),
+      const PracticaManos(),
       const MemoramaScreen(),
       _PerfilTab(correo: widget.correo),
     ];
@@ -39,6 +45,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.map), label: 'Mapa'),
+          NavigationDestination(icon: Icon(Icons.front_hand), label: 'Manos'),
           NavigationDestination(icon: Icon(Icons.grid_view), label: 'Memorama'),
           NavigationDestination(icon: Icon(Icons.person), label: 'Progreso'),
         ],
@@ -51,15 +58,20 @@ class _HomeScreenState extends State<HomeScreen> {
 // MAPA DE APRENDIZAJE
 // ==========================================
 class _MapaTab extends StatelessWidget {
-  const _MapaTab({required this.correo});
+  const _MapaTab({required this.correo, required this.onPracticar});
   final String correo;
+  final VoidCallback onPracticar;
 
   Future<void> _abrir(BuildContext context, int index) async {
     if (!progreso.desbloqueada(index)) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Completa la lección anterior para desbloquear esta.')),
+          const SnackBar(
+            content: Text(
+              'Completa la lección anterior para desbloquear esta.',
+            ),
+          ),
         );
       return;
     }
@@ -92,6 +104,14 @@ class _MapaTab extends StatelessWidget {
               ],
             ),
           ),
+          TextButton.icon(
+            onPressed: onPracticar,
+            icon: const Icon(Icons.front_hand, color: Colors.white),
+            label: const Text(
+              'Practicar números con las manos',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.symmetric(vertical: 24),
@@ -112,8 +132,9 @@ class _MapaTab extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Row(
-                      mainAxisAlignment:
-                          izquierda ? MainAxisAlignment.start : MainAxisAlignment.end,
+                      mainAxisAlignment: izquierda
+                          ? MainAxisAlignment.start
+                          : MainAxisAlignment.end,
                       children: [
                         SizedBox(width: izquierda ? 40 : 0),
                         GestureDetector(
@@ -125,14 +146,14 @@ class _MapaTab extends StatelessWidget {
                                 backgroundColor: lista
                                     ? Colors.green
                                     : abierta
-                                        ? kRosa
-                                        : Colors.white.withValues(alpha: 0.4),
+                                    ? kRosa
+                                    : Colors.white.withValues(alpha: 0.4),
                                 child: Icon(
                                   lista
                                       ? Icons.check
                                       : abierta
-                                          ? leccion.icono
-                                          : Icons.lock,
+                                      ? leccion.icono
+                                      : Icons.lock,
                                   color: Colors.white,
                                   size: 28,
                                 ),
@@ -201,9 +222,13 @@ class _PerfilTab extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  Text('Lecciones: ${progreso.totalCompletadas}/${lecciones.length}'),
+                  Text(
+                    'Lecciones: ${progreso.totalCompletadas}/${lecciones.length}',
+                  ),
                   const SizedBox(height: 8),
-                  Text('Estrellas: ${progreso.totalEstrellas}/${lecciones.length * 3}'),
+                  Text(
+                    'Estrellas: ${progreso.totalEstrellas}/${lecciones.length * 3}',
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     'Mejor memorama: ${progreso.mejorMemorama == 0 ? '-' : '${progreso.mejorMemorama} intentos'}',
@@ -214,9 +239,18 @@ class _PerfilTab extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kRosa, padding: const EdgeInsets.all(16)),
+            style: FilledButton.styleFrom(
+              backgroundColor: kRosa,
+              padding: const EdgeInsets.all(16),
+            ),
             onPressed: () async {
-              await progreso.cerrarSesion();
+              try {
+                await progreso.cerrarSesion();
+              } on ApiException catch (error) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(error.message)));
+              }
               if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(
                 context,
@@ -234,14 +268,32 @@ class _PerfilTab extends StatelessWidget {
                   title: const Text('Reiniciar progreso'),
                   content: const Text('Se borrarán tus lecciones y récords.'),
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-                    TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Borrar')),
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Cancelar'),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Borrar'),
+                    ),
                   ],
                 ),
               );
-              if (ok == true) await progreso.reiniciar();
+              if (ok == true) {
+                try {
+                  await progreso.reiniciar();
+                } on ApiException catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(error.message)));
+                  }
+                }
+              }
             },
-            child: const Text('Reiniciar progreso', style: TextStyle(color: Colors.white)),
+            child: const Text(
+              'Reiniciar progreso',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
